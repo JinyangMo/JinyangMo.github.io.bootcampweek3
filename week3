@@ -1,0 +1,117 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+file_path = "/Users/mojinyang/Downloads/Brooklyn_Bridge_Automated_Pedestrian_Counts_Demonstration_Project_20251210.csv"
+
+df = pd.read_csv(file_path)
+
+print("Columns:", df.columns.tolist())
+print(df.head())
+
+df["hour_beginning"] = pd.to_datetime(df["hour_beginning"])
+
+df["Year"] = df["hour_beginning"].dt.year
+df["Month"] = df["hour_beginning"].dt.month
+df["DayOfWeek"] = df["hour_beginning"].dt.day_name()
+df["Hour"] = df["hour_beginning"].dt.hour
+
+df["Pedestrians"] = pd.to_numeric(df["Pedestrians"], errors="coerce")
+
+print(df[["hour_beginning", "Pedestrians", "weather_summary", "temperature", "precipitation"]].head())
+
+
+weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+df_weekdays = df[df["DayOfWeek"].isin(weekdays)].copy()
+
+weekday_counts = (
+    df_weekdays
+    .groupby("DayOfWeek")["Pedestrians"]
+    .mean()
+    .reindex(weekdays)
+)
+
+print("\nAverage pedestrian counts by weekday (Mon–Fri):")
+print(weekday_counts)
+
+plt.figure(figsize=(8, 4))
+plt.plot(weekday_counts.index, weekday_counts.values, marker="o")
+plt.title("Average Pedestrian Counts by Weekday (Brooklyn Bridge, Weekdays Only)")
+plt.xlabel("Day of Week")
+plt.ylabel("Average Pedestrian Count")
+plt.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()
+
+
+df_2019 = df[df["Year"] == 2019].copy()
+print("\n2019 data shape:", df_2019.shape)
+
+ped_by_weather = (
+    df_2019
+    .groupby("weather_summary")["Pedestrians"]
+    .mean()
+    .sort_values(ascending=False)
+)
+
+print("\nAverage pedestrian counts by weather summary (2019):")
+print(ped_by_weather)
+
+plt.figure(figsize=(10, 5))
+ped_by_weather.plot(kind="bar")
+plt.title("Average 2019 Pedestrian Counts by Weather Summary (Brooklyn Bridge)")
+plt.xlabel("Weather Summary")
+plt.ylabel("Average Pedestrian Count")
+plt.xticks(rotation=45, ha="right")
+plt.tight_layout()
+plt.show()
+
+corr_cols = ["Pedestrians", "temperature", "precipitation"]
+corr_df = df_2019[corr_cols].dropna(how="any")
+corr_matrix = corr_df.corr()
+
+print("\nCorrelation matrix (2019):")
+print(corr_matrix)
+
+plt.figure(figsize=(6, 5))
+sns.heatmap(corr_matrix, annot=True, cmap="coolwarm", fmt=".2f")
+plt.title("Correlation Matrix: Weather vs Pedestrian Counts (Brooklyn Bridge, 2019)")
+plt.tight_layout()
+plt.show()
+
+
+def categorize_time_of_day(hour: int) -> str:
+    if 5 <= hour < 12:
+        return "Morning"
+    elif 12 <= hour < 17:
+        return "Afternoon"
+    elif 17 <= hour < 21:
+        return "Evening"
+    else:
+        return "Night"
+
+df["TimeOfDay"] = df["Hour"].apply(categorize_time_of_day)
+df_2019["TimeOfDay"] = df_2019["Hour"].apply(categorize_time_of_day)
+
+print("\nTimeOfDay examples:")
+print(df[["hour_beginning", "Hour", "TimeOfDay"]].head())
+
+time_order = ["Morning", "Afternoon", "Evening", "Night"]
+
+tod_counts_2019 = (
+    df_2019
+    .groupby("TimeOfDay")["Pedestrians"]
+    .mean()
+    .reindex(time_order)
+)
+
+print("\nAverage 2019 pedestrian counts by time of day:")
+print(tod_counts_2019)
+
+plt.figure(figsize=(7, 4))
+sns.barplot(x=tod_counts_2019.index, y=tod_counts_2019.values)
+plt.title("Average Pedestrian Activity by Time of Day (Brooklyn Bridge, 2019)")
+plt.xlabel("Time of Day")
+plt.ylabel("Average Pedestrian Count")
+plt.tight_layout()
+plt.show()
